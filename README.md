@@ -6,7 +6,7 @@ Client API implementation of the pkg.go.dev v1 API.
 
 # LLM generation declaration
 
-The basic code is modified from [pkgsite's cli implementation](https://github.com/golang/pkgsite/blob/f6eabcfec048ad7575f30639a704c31631c8ab7d/cmd/internal/pkgsite-cli/).
+The basic code is modified from [pkgsite's cli implementation](https://github.com/golang/pkgsite/blob/f32d4cfe593b19075ab5183c10b9b2833c61e453/cmd/internal/pkgsite-cli/).
 
 # License
 

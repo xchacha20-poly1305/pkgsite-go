@@ -143,6 +143,15 @@ type Package struct {
 	Imports           []string          `json:"imports,omitempty"`
 	Licenses          []License         `json:"licenses,omitempty"`
 	ImportedByCounts  *ImportedByCounts `json:"importedByCounts,omitempty"`
+	Evals             []Eval            `json:"evals,omitempty"`
+}
+
+// Eval describes a package quality signal.
+type Eval struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Value is human-readable, for example "85%" or "0 of 10".
+	Value string `json:"value"`
 }
 
 // ImportedByCounts holds the numbers of packages and modules importing a package.
@@ -185,6 +194,8 @@ type PackageOptions struct {
 	Examples bool
 	Imports  bool
 	Licenses bool
+	// Evals requests package quality evaluations.
+	Evals bool
 	// ImportedByCounts requests importer counts from the Package endpoint.
 	ImportedByCounts bool
 	GOOS             string
@@ -239,6 +250,7 @@ func (c *Client) Package(ctx context.Context, packagePath string, packageOptions
 		addBool(q, "examples", packageOptions.Examples)
 		addBool(q, "imports", packageOptions.Imports)
 		addBool(q, "licenses", packageOptions.Licenses)
+		addBool(q, "evals", packageOptions.Evals)
 		addBool(q, "imported-by-counts", packageOptions.ImportedByCounts)
 		addString(q, "goos", packageOptions.GOOS)
 		addString(q, "goarch", packageOptions.GOARCH)
@@ -354,6 +366,10 @@ type Module struct {
 	GoModContents     string    `json:"goModContents,omitempty"`
 	Readme            *Readme   `json:"readme,omitempty"`
 	Licenses          []License `json:"licenses,omitempty"`
+	Deprecated        bool      `json:"deprecated"`
+	DeprecationReason string    `json:"deprecationReason"`
+	Retracted         bool      `json:"retracted"`
+	RetractionReason  string    `json:"retractionReason"`
 }
 
 // Readme is README content returned by /v1/module/.
@@ -378,9 +394,9 @@ type ModuleOptions struct {
 	//
 	// The available variables are the JSON field names of the items being
 	// filtered, such as "path", "name" and "synopsis" for packages, the
-	// ModuleVersion fields for versions, or "id", "summary" and "details" for
-	// vulns. Built-in functions are contains, matches (regexp), hasPrefix and
-	// hasSuffix. For example: `hasPrefix(path, "internal/")`.
+	// ModuleVersion fields for versions, or "id", "summary", "details"
+	// and "fixedVersion" for vulns. Built-in functions are contains, matches (regexp),
+	// hasPrefix and hasSuffix. For example: `hasPrefix(path, "internal/")`.
 	Filter string
 	// PseudoVersions requests that pseudo-versions be included in the result.
 	// By default, only tagged versions (release and prerelease) are returned.

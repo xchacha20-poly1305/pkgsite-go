@@ -806,3 +806,51 @@ func TestVersionsUnknownTotal(t *testing.T) {
 		t.Error("NextPageToken is empty, want a token")
 	}
 }
+
+// Check that evaluations are opt-in, preserve multiple textual values, and
+// don't implicitly request licenses or importer counts.
+func TestPackageEvals(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if !q.Has("evals") {
+			w.Write([]byte(`{"path":"example.com/pkg"}`))
+			return
+		}
+		checkQuery(t, q.Get("evals"), "true", "evals")
+		if q.Has("licenses") || q.Has("imported-by-counts") {
+			t.Errorf("unexpected options: %v", q)
+		}
+		w.Write([]byte(`{"evals":[{"name":"coverage","description":"Test coverage","value":"85%"},{"name":"issues","description":"Open issues","value":"0 of 10"}]}`))
+	}))
+	defer srv.Close()
+	c := NewClient(WithServer(srv.URL))
+	p, err := c.Package(t.Context(), "example.com/pkg", &PackageOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Evals != nil {
+		t.Errorf("unexpected evaluations: %v", p.Evals)
+	}
+	p, err = c.Package(t.Context(), "example.com/pkg", &PackageOptions{Evals: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Evals) != 2 || p.Evals[0] != (Eval{Name: "coverage", Description: "Test coverage", Value: "85%"}) || p.Evals[1].Value != "0 of 10" {
+		t.Errorf("evals = %+v", p.Evals)
+	}
+}
+
+// Module deprecation and version retraction have independent flags and reasons.
+func TestModuleStatus(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"deprecated":true,"deprecationReason":"use v2","retracted":true,"retractionReason":"broken release"}`))
+	}))
+	defer srv.Close()
+	m, err := NewClient(WithServer(srv.URL)).Module(t.Context(), "example.com/mod", &ModuleOptions{Version: "v1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.Deprecated || m.DeprecationReason != "use v2" || !m.Retracted || m.RetractionReason != "broken release" {
+		t.Errorf("module = %+v", m)
+	}
+}
